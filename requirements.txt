@@ -1,5 +1,18 @@
-yfinance
-pandas
-numpy
-requests
-python-dotenv
+# IHSG Analysis MCP - Python Dependencies
+
+# Core libraries for technical analysis and Yahoo Finance data
+yfinance>=1.9.0
+pandas>=2.0.0
+numpy>=1.24.0
+
+# HTTP requests and environment handling
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# Optional development dependencies
+# pip install -e ".[dev]"
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+
+# Optional formatting tools
+# pip install black flake8

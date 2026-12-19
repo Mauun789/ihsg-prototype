@@ -25,10 +25,10 @@ from datetime import datetime, timedelta
 # Daftar ticker yang didukung dan mapping nama
 IHSG_TICKERS = {
     "^JKSE": "Indonesia Composite Index (IHSG)",
-    "BBCA.JK": "Bank Central Asia (BBCA)",
-    "TELK.JK": "Telkom Indonesia (TELK)",
-    "ADRO.JK": "Adaro Energy (ADRO)",
-    "ASII.JK": "Astra International (ASII)",
+    "BBCA.JK": "Bank Central Asia",
+    "TELK.JK": "Telkom Indonesia",
+    "ADRO.JK": "Adaro Energy",
+    "ASII.JK": "Astra International",
 }
 
 # Interval yang valid untuk yfinance
@@ -43,50 +43,50 @@ VALID_PERIODS = ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd"
 # ============================================================
 
 class TTLCache:
-    """Cache dengan masa hidup (TTL) tertentu.
+    """Cache with time-to-live (TTL) for preventing rate limiting.
 
-    Menggunakan untuk mencegah terlalu sering request ke Yahoo Finance,
-    yang bisa menyebabkan IP blocking atau data tidak valid.
+    Used to avoid making too frequent requests to Yahoo Finance,
+    which could result in IP blocking or invalid data.
     """
 
     def __init__(self, ttl_seconds: int = 300):
-        """Inisialisasi cache.
+        """Initialize cache.
 
         Args:
-            ttl_seconds: Masa hidup cache dalam detik (default: 300 = 5 menit)
+            ttl_seconds: Cache time-to-live in seconds (default: 300 = 5 minutes)
         """
         self.cache = {}
         self.ttl = timedelta(seconds=ttl_seconds)
 
     def get(self, key: str):
-        """Ambil nilai dari cache jika masih valid.
+        """Retrieve value from cache if still valid.
 
         Args:
-            key: Kunci cache (string unik)
+            key: Cache key (unique string)
 
         Returns:
-            Nilai cache jika valid, None jika expired atau tidak ada
+            Cached value if valid, None if expired or not found
         """
         if key in self.cache:
             timestamp, value = self.cache[key]
             if datetime.now() - timestamp < self.ttl:
                 return value
             else:
-                # Expired, hapus entri
+                # Expired, remove entry
                 del self.cache[key]
         return None
 
     def set(self, key: str, value) -> None:
-        """Simpan nilai ke cache dengan timestamp saat ini.
+        """Store value in cache with current timestamp.
 
         Args:
-            key: Kunci cache (string unik)
-            value: Nilai yang disimpan
+            key: Cache key (string unique)
+            value: Value to store
         """
         self.cache[key] = (datetime.now(), value)
 
 
-# Membuat instance cache global untuk digunakan seluruh kelas
+# Shared cache instance for OHLCV data
 _ohlcv_cache = TTLCache(ttl_seconds=300)
 
 
@@ -95,16 +95,16 @@ _ohlcv_cache = TTLCache(ttl_seconds=300)
 # ============================================================
 
 def _validate_ticker(ticker: str) -> str:
-    """Validasi ticker dan return mapping nama jika valid.
+    """Validate ticker and return full name if valid.
 
     Args:
-        ticker: Symbol ticker (misal: ^JKSE, BBCA.JK)
+        ticker: Symbol ticker (e.g., ^JKSE, BBCA.JK)
 
     Returns:
-        Nama lengkap ticker jika valid
+        Full ticker name if valid
 
     Raises:
-        ValueError: Jika ticker tidak didukung
+        ValueError: If ticker is not supported
     """
     if ticker not in IHSG_TICKERS:
         supported = ", ".join(IHSG_TICKERS.keys())
@@ -116,16 +116,16 @@ def _validate_ticker(ticker: str) -> str:
 
 
 def _validate_interval(interval: str) -> str:
-    """Validasi interval trading.
+    """Validate trading interval.
 
     Args:
-        interval: Interval string (misal: 1d, 1wk)
+        interval: Interval string (e.g., 1d, 1wk)
 
     Returns:
-        Interval yang valid
+        Valid interval
 
     Raises:
-        ValueError: Jika interval tidak valid
+        ValueError: If interval is not valid
     """
     if interval not in VALID_INTERVALS:
         raise ValueError(
@@ -136,16 +136,16 @@ def _validate_interval(interval: str) -> str:
 
 
 def _validate_period(period: str) -> str:
-    """Validasi period pengambilan data.
+    """Validate data period.
 
     Args:
-        period: Period string (misal: 1mo, 1y)
+        period: Period string (e.g., 1mo, 1y)
 
     Returns:
-        Period yang valid
+        Valid period
 
     Raises:
-        ValueError: Jika period tidak valid
+        ValueError: If period is not valid
     """
     if period not in VALID_PERIODS:
         raise ValueError(
@@ -156,27 +156,27 @@ def _validate_period(period: str) -> str:
 
 
 def _parse_close_series(df: pd.DataFrame) -> pd.Series:
-    """Ekstrak close price series dari DataFrame yfinance.
+    """Extract close price series from yfinance DataFrame.
 
-    Menangani kasus di mana yfinance mengembalikan DataFrame dengan
-    MultiIndex columns (label, ticker tuple).
+    Handles cases where yfinance returns DataFrame with MultiIndex columns
+    (label, ticker tuple).
 
     Args:
-        df: DataFrame dari yfinance.download()
+        df: DataFrame from yfinance.download()
 
     Returns:
-        Series close prices yang sudah diekstrak
+        Extracted close prices series
     """
     cols = df.columns
 
     # Handle MultiIndex columns: (label, ticker) tuples
     if isinstance(cols, pd.MultiIndex):
-        # Ambil label 'Close' dari tuple pertama
+        # Take the first ticker's close column
         close_col = [c for c in cols if c[0] == "Close"]
         if close_col:
-            # Ambil series dari ticker pertama saja
+            # Take series from first ticker only
             return df[close_col[0]].iloc[:, 0]
-        # Fallback: ambil kolom pertama
+        # Fallback: take first column
         return df.iloc[:, 0]
     else:
         # Single ticker case
@@ -184,13 +184,13 @@ def _parse_close_series(df: pd.DataFrame) -> pd.Series:
 
 
 def _safe_extract_list(series: pd.Series) -> list:
-    """Ekstrak list dari series dengan aman.
+    """Extract list from series safely.
 
     Args:
         series: Pandas Series
 
     Returns:
-        List nilai, atau list kosong jika error
+        List of values, or empty list if error
     """
     try:
         return series.tolist()
@@ -203,14 +203,14 @@ def _safe_extract_list(series: pd.Series) -> list:
 # ============================================================
 
 class IHSGAnalyzer:
-    """Kelas utama untuk menganalisis IHSG dengan indikator teknis.
+    """Main class for analyzing IHSG with technical indicators.
 
-    Menggunakan data dari Yahoo Finance (delayed, gratis).
-    Semua method dirancang untuk graceful degradation saat error.
+    Uses data from Yahoo Finance (delayed, free).
+    All methods designed for graceful degradation on error.
     """
 
     def __init__(self):
-        """Inisialisasi analyzer dengan cache TTL."""
+        """Initialize analyzer with TTL cache."""
         self.cache = _ohlcv_cache  # Share class-level cache
 
     # ============================================================
@@ -218,17 +218,17 @@ class IHSGAnalyzer:
     # ============================================================
 
     def get_ohlcv(self, ticker: str, interval: str = "1d", period: str = "1y") -> dict:
-        """Fetch OHLCV data dari Yahoo Finance untuk ticker tertentu.
+        """Fetch OHLCV data from Yahoo Finance for specified ticker.
 
-        Melengkapi fungsi dengan circuit breaker dan input validation.
+        Includes circuit breaker and input validation.
 
         Args:
-            ticker: Symbol ticker (^JKSE, BBCA.JK, dll.)
-            interval: Interval waktu (1d, 1wk, 1mo)
-            period: Period data (1y, 6mo, 1mo, dll.)
+            ticker: Symbol ticker (^JKSE, BBCA.JK, etc.)
+            interval: Timeframe (1d, 1wk, 1mo)
+            period: Data period (1y, 6mo, 1mo, etc.)
 
         Returns:
-            Dict berisi OHLCV data atau dict error jika gagal
+            Dictionary containing OHLCV data or error dictionary
 
         Example:
             >>> analyzer = IHSGAnalyzer()
@@ -244,40 +244,42 @@ class IHSGAnalyzer:
         except ValueError as e:
             return {"error": str(e), "retry_after": 60}
 
-        # Cek cache terlebih dahulu
+        # Check cache first
         cache_key = f"{ticker}:{interval}:{period}"
         cached = self.cache.get(cache_key)
         if cached is not None:
             return cached
 
         try:
-            # Fetch data dari Yahoo Finance
-            df = yf.download(
-                ticker, interval=interval, period=period, progress=False
-            )
+            # Fetch data from Yahoo Finance
+            df = yf.download(ticker, interval=interval, period=period, progress=False)
 
-            # Cek jika data kosong
+            # Check if data is empty
             if df.empty:
                 result = {"error": "No data returned from Yahoo Finance"}
                 self.cache.set(cache_key, result)
                 return result
 
-            # Ekstrak close series dengan benar menangani MultiIndex
+            # Extract close series handling MultiIndex
             close_series = _parse_close_series(df)
 
-            # Ekstrak lists dengan aman
+            # Extract lists safely
             close_prices = _safe_extract_list(close_series)
             high_prices = _safe_extract_list(
-                df["High"] if not isinstance(df.columns, pd.MultiIndex) else df["High"].iloc[:, 0]
+                df["High"] if not isinstance(df.columns, pd.MultiIndex)
+                else df["High"].iloc[:, 0]
             )
             low_prices = _safe_extract_list(
-                df["Low"] if not isinstance(df.columns, pd.MultiIndex) else df["Low"].iloc[:, 0]
+                df["Low"] if not isinstance(df.columns, pd.MultiIndex)
+                else df["Low"].iloc[:, 0]
             )
             open_prices = _safe_extract_list(
-                df["Open"] if not isinstance(df.columns, pd.MultiIndex) else df["Open"].iloc[:, 0]
+                df["Open"] if not isinstance(df.columns, pd.MultiIndex)
+                else df["Open"].iloc[:, 0]
             )
             volumes = _safe_extract_list(
-                df["Volume"] if not isinstance(df.columns, pd.MultiIndex) else df["Volume"].iloc[:, 0]
+                df["Volume"] if not isinstance(df.columns, pd.MultiIndex)
+                else df["Volume"].iloc[:, 0]
             )
             dates = _safe_extract_list(
                 df.index.strftime("%Y-%m-%d")
@@ -299,7 +301,7 @@ class IHSGAnalyzer:
                 },
             }
 
-            # Simpan ke cache
+            # Save to cache
             self.cache.set(cache_key, result)
             return result
 
@@ -320,14 +322,14 @@ class IHSGAnalyzer:
     def calculate_ema(data: list, period: int = 20) -> list:
         """Calculate Exponential Moving Average.
 
-        EMA memberikan bobot lebih pada harga terbaru daripada SMA sederhana.
+        EMA gives more weight to recent prices compared to simple SMA.
 
         Args:
-            data: List harga close
-            period: Periode EMA (default: 20)
+            data: List of close prices
+            period: EMA period (default: 20)
 
         Returns:
-            List nilai EMA dengan panjang sama dengan input data
+            List of EMA values with same length as input data
 
         Formula:
             alpha = 2 / (period + 1)
@@ -337,13 +339,13 @@ class IHSGAnalyzer:
             return [None] * len(data)
 
         alpha = 2 / (period + 1)
-        ema = [data[0]]  # Mulai dengan harga pertama
+        ema = [data[0]]  # Start with first price
 
         for price in data[1:]:
             ema_value = alpha * price + (1 - alpha) * ema[-1]
             ema.append(ema_value)
 
-        # Pad awal dengan None untuk periode transisi
+        # Pad beginning with None for transition periods
         pad_length = period - 1
         ema = [None] * pad_length + ema
 
@@ -353,15 +355,15 @@ class IHSGAnalyzer:
     def calculate_rsi(data: list, period: int = 14) -> list:
         """Calculate Relative Strength Index (RSI).
 
-        RSI mengukur kecepatan dan perubahan perubahan harga.
-        Rentang: 0-100, di atas 70 OVERBOUGHT, di bawah 30 OVERSOLD.
+        RSI measures speed and magnitude of price changes.
+        Range: 0-100, above 70: OVERBOUGHT, below 30: OVERSOLD.
 
         Args:
-            data: List harga close
-            period: Periode RSI (default: 14)
+            data: List of close prices
+            period: RSI period (default: 14)
 
         Returns:
-            List nilai RSI dengan panjang sama dengan input data
+            List of RSI values with same length as input data
 
         Formula:
             RS = Avg Gain / Avg Loss
@@ -370,42 +372,42 @@ class IHSGAnalyzer:
         if not data or len(data) < 2:
             return [50.0] * len(data)  # Default neutral
 
-        # Hitung deltas (perubahan harga harian)
+        # Calculate price changes (deltas)
         deltas = [data[i + 1] - data[i] for i in range(len(data) - 1)]
 
-        # Pisah gains dan losses
+        # Separate gains and losses
         gains = [max(d, 0) for d in deltas]
         losses = [-min(d, 0) for d in deltas]
 
-        # Initialize average gain/loss dengan simple average pertama
+        # Initialize average gain/loss with simple average first
         if len(gains) < period:
             period = max(1, len(gains))
 
         avg_gain = sum(gains[:period]) / period
         avg_loss = sum(losses[:period]) / period
 
-        # Inisialisasi RSI list dengan nilai awal 50 (neutral)
+        # Initialize RSI list with default 50 (neutral)
         rsi = [50.0] * min(period, len(data))
 
-        # Calculate RSI untuk sisa data
+        # Calculate RSI for remaining data
         for i in range(period, len(gains)):
-            # Exponential smoothing untuk avg gain/loss
+            # Exponential smoothing for avg gain/loss
             avg_gain = (avg_gain * (period - 1) + gains[i]) / period
             avg_loss = (avg_loss * (period - 1) + losses[i]) / period
 
             if avg_loss == 0:
-                # Jika tidak ada loss, RSI = 100 (overbought ekstrem)
+                # No loss means RSI = 100 (extreme overbought)
                 rsi.append(100.0)
             else:
                 rs = avg_gain / avg_loss
                 rsi_value = 100 - (100 / (1 + rs))
                 rsi.append(rsi_value)
 
-        # Pad awal jika perlu
+                # Pad beginning if needed
         if len(rsi) < len(data):
             rsi = [50.0] * (len(data) - len(rsi)) + rsi
 
-        # Pastikan panjang pasangan
+        # Ensure correct length
         return rsi[:len(data)]
 
     # ============================================================
@@ -415,34 +417,31 @@ class IHSGAnalyzer:
     def analyze(
         self, ticker: str = "^JKSE", interval: str = "1d"
     ) -> dict:
-        """Lakukan analisis lengkap untuk ticker tertentu.
+        """Perform complete analysis for specified ticker.
 
         Args:
-            ticker: Symbol ticker (default: ^JKSE/IHSG)
-            interval: Interval waktu (default: 1d)
+            ticker: Stock symbol (default: ^JKSE/IHSG)
+            interval: Timeframe (default: 1d)
 
         Returns:
-            Dict berisi hasil analisis lengkap atau dict error
+            Dictionary containing complete analysis or error dictionary
 
-            Kunci return dict:
+            Return dictionary keys:
             - ticker: str - Symbol ticker
-            - interval: str - Interval yang dianalisis
-            - price: float - Harga terbaru
-            - change: float - Change absolute
-            - pct_change: float - Change persentase
-            - trend: str - "BULLISH" atau "BEARISH"
-            - ema20: float - EMA 20 periode
-            - ema50: float - EMA 50 periode
-            - rsi: float - Nilai RSI 14
-            - rsi_signal: str - "OVERBOUGHT", "OVERSOLD", atau "NEUTRAL"
-            - support: float - Support level (low 30 hari terakhir)
-            - resistance: float - Resistance level (high 30 hari terakhir)
-            - analysis_time: str - Waktu analisis formatted
+            - interval: str - Analyzed timeframe
+            - price: float - Latest price
+            - change: float - Absolute change
+            - pct_change: float - Percentage change
+            - trend: str - "BULLISH" or "BEARISH"
+            - ema20: float - EMA 20 period
+            - ema50: float - EMA 50 period
+            - rsi: float - RSI 14 value
+            - rsi_signal: str - "OVERBOUGHT", "OVERSOLD", or "NEUTRAL"
+            - support: float - Support level (30-day recent low)
+            - resistance: float - Resistance level (30-day recent high)
+            - analysis_time: str - Analysis time formatted
 
-        Raises:
-            ValueError: Jika parameter input tidak valid
-
-        Contoh Output:
+        Example Output:
             {
                 "ticker": "^JKSE",
                 "interval": "1d",
@@ -469,7 +468,7 @@ class IHSGAnalyzer:
         # Fetch OHLCV data
         data = self.get_ohlcv(ticker, interval=interval, period="1mo")
 
-        # Cek error dari data fetch
+        # Check for error from data fetch
         if not data or "error" in data:
             return {
                 "error": data.get("error", "No market data available")
@@ -477,18 +476,18 @@ class IHSGAnalyzer:
                 else "No market data available"
             }
 
-        # Pastikan cukup data untuk indikator (minimal 50 points)
+        # Ensure sufficient data for indicators (minimum 50 points)
         closes = data.get("close", [])
         if not closes or len(closes) < 50:
             return {
                 "error": f"Insufficient data: {len(closes) if closes else 0} points (minimum 50 required)"
             }
 
-        # Ekstrak harga terbaru
+        # Extract latest price
         last_close = closes[-1]
         prev_close = closes[-2] if len(closes) > 1 else last_close
 
-        # Hitung change dan pct_change
+        # Calculate change and percentage change
         change = last_close - prev_close
         pct_change = (change / prev_close) * 100 if prev_close != 0 else 0
 
@@ -497,14 +496,14 @@ class IHSGAnalyzer:
         ema_50 = self.calculate_ema(closes, 50)
         rsi_values = self.calculate_rsi(closes, 14)
 
-        # Ambil nilai terakhir dari setiap indikator
+        # Get latest value from each indicator
         last_ema20 = ema_20[-1] if ema_20 and ema_20[-1] is not None else last_close
         last_ema50 = ema_50[-1] if ema_50 and ema_50[-1] is not None else last_close
         last_rsi = rsi_values[-1] if rsi_values and rsi_values[-1] is not None else 50.0
 
-        # Determine trend berdasarkan EMA cross
-        # BULLISH: EMA20 di atas EMA50 (short-term > long-term upward)
-        # BEARISH: EMA20 di bawah EMA50 (short-term < long-term downward)
+        # Determine trend based on EMA cross
+        # BULLISH: EMA20 above EMA50 (short-term > long-term upward)
+        # BEARISH: EMA20 below EMA50 (short-term < long-term downward)
         trend = "BULLISH" if last_ema20 > last_ema50 else "BEARISH"
 
         # Determine RSI signal
@@ -514,13 +513,13 @@ class IHSGAnalyzer:
             else "NEUTRAL"
         )
 
-        # Support/Resistance sederhana: recent lows/highs dari 30 periode terakhir
-        # Menggunakan data close prices dari 30 periode terlatest
+        # Support/Resistance: simple recent lows/highs from 30-period latest
+        # Using close prices from 30 most recent periods
         recent_closes = closes[-30:] if len(closes) >= 30 else closes
         recent_low = min(recent_closes)
         recent_high = max(recent_closes)
 
-        # Build result dict
+        # Build result dictionary
         result = {
             "ticker": ticker,
             "interval": interval,
@@ -551,29 +550,29 @@ class IHSGAnalyzer:
     def multi_timeframe(self, ticker: str = "^JKSE") -> dict:
         """Analyze IHSG across multiple timeframes.
 
-        Mengambil analysis untuk 1harian (1d), 1minggu (1wk), dan 1bulan (1mo)
-        dalam satu call untuk efisiensi.
+        Takes analysis for 1-day (1d), 1-week (1wk), and 1-month (1mo)
+        in single call for efficiency.
 
         Args:
-            ticker: Symbol ticker (default: ^JKSE)
+            ticker: Stock symbol (default: ^JKSE)
 
         Returns:
-            Dict dengan kunci interval dan value result per interval
+            Dictionary with interval keys and corresponding analysis results
 
             Example:
                 {
-                    "1d": {analyze result for 1 day},
-                    "1wk": {analyze result for 1 week},
-                    "1mo": {analyze result for 1 month}
+                    "1d": {analysis result for 1 day},
+                    "1wk": {analysis result for 1 week},
+                    "1mo": {analysis result for 1 month}
                 }
         """
-        # Validasi ticker
+        # Validate ticker
         try:
             _validate_ticker(ticker)
         except ValueError as e:
             return {"error": str(e)}
 
-        # Define intervals untuk analysis
+        # Define intervals for analysis
         intervals = ["1d", "1wk", "1mo"]
         results = {}
 
@@ -582,10 +581,9 @@ class IHSGAnalyzer:
                 result = self.analyze(ticker, interval)
                 results[interval] = result
 
-                # Jika ada error di salah satu interval, log tapi lanjutkan sisa
+                # If error in one interval, log but continue with others
                 if result.get("error"):
-                    # Still continue to other intervals
-                    pass
+                    pass  # Continue to other intervals
 
             except Exception as e:
                 results[interval] = {

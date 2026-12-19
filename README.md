@@ -1,87 +1,148 @@
 # IHSG Analysis MCP
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![Yahoo Finance](https://img.shields.io/badge/Data-Yahoo%20Finance-orange.svg)](https://finance.yahoo.com/)
-[![Telegram](https://img.shields.io/badge/Notifier-Telegram-blue.svg)](https://telegram.org)
-[![GitHub repo](https://img.shields.io/badge/GitHub-Mauun789%2Fihsg--prototype-green.svg)](https://github.com/Mauun789/ihsg-prototype)
-[![Vercel Deploy](https://img.shields.io/badge/Vercel-Deploy-000.svg)](https://vercel.com)
+A technical analysis server for Indonesian Stock Index (IHSG) using Yahoo Finance data, with technical indicators and Telegram notification output.
 
-## 📊 Analisis Teknikal IHSG (Indonesia Composite Index)
+## Overview
 
-MCP server untuk menganalisis indeks saham Indonesia (IHSG) menggunakan data Yahoo Finance dengan indikator teknis lengkap.
+This project provides an MCP (Modular Computing Platform) server for analyzing the Indonesia Composite Index (IHSG) using freely available Yahoo Finance data. The system calculates technical indicators including EMA (Exponential Moving Average), RSI (Relative Strength Index), and support/resistance levels.
 
-### Fitur
+## Features
 
-| Fitur | Deskripsi |
-|-------|-----------|
-| **Multi-timeframe** | Analisis 1harian (1d), 1minggu (1wk), 1bulan (1mo) |
-| **Indikator Teknis** | EMA 20 & EMA 50, RSI 14, Support/Resistance |
-| **Output JSON** | Format terstruktur untuk integrasi MCP |
-| **Telegram Notification** | Kirim hasil analisis ke grup/channel |
-| **Market Overview** | Quick overview snapshot |
-| **Cache TTL** | Proteksi rate limit Yahoo Finance |
+- Multi-timeframe analysis (daily, weekly, monthly)
+- Technical indicator calculation (EMA, RSI)
+- Support and resistance level detection
+- JSON output format for MCP integration
+- Telegram notification capability
+- Input validation and error handling
 
-### Command Line
+## Installation
+
+### Prerequisites
+
+- Python 3.10 or higher
+- Git (optional, for cloning)
+
+### Quick Start
 
 ```bash
-# Analisis satuan waktu
-mhsg-analyst analyze ^JKSE 1d
+# Clone the repository
+git clone https://github.com/username/ihsg-analysis.git
+cd ihsg-analysis
 
-# Multi-timeframe analysis
-mhsg-analyst multi ^JKSE
+# Install dependencies
+pip install -r requirements.txt
 
-# Quick overview
-mhsg-analyst overview
+# Configure environment variables
+# Copy .env.example to .env and fill in your Telegram credentials
+cp .env.example .env
+
+# Edit .env with your Telegram Bot Token and Chat ID
+# - Get bot token from @BotFather in Telegram
+# - Get chat ID by sending /start to your bot and using @userinfobot
+
+# Run analysis
+python main.py analyze ^JKSE 1d
 ```
 
-### Output Contoh
+## Configuration
 
-```json
-{
-  "ticker": "^JKSE",
-  "interval": "1d",
-  "price": 5191.5,
-  "change": +130.22,
-  "pct_change": +2.57,
-  "trend": "BULLISH",
-  "ema20": 5236.07,
-  "ema50": 5394.13,
-  "rsi": 45.3,
-  "rsi_signal": "NEUTRAL",
-  "support": 5061.28,
-  "resistance": 5476.18,
-  "analysis_time": "2024-01-15 14:30:00"
-}
-```
+### Environment Variables
 
-### Struktur Proyek
+Create a `.env` file with the following variables:
 
 ```
-ihsg-prototype/
-├── .env.example       # Konfigurasi environment (token Telegram)
-├── main.py            # Entry point MCP CLI
-├── requirements.txt   # Dependensi Python
-├── README.md          # Dokumentasi ini
+TELEGRAM_BOT_TOKEN=your_bot_token_here
+TELEGRAM_CHAT_ID=your_chat_id_here
+```
+
+### Obtaining Telegram Credentials
+
+1. **Bot Token**: Message @BotFather on Telegram and use `/newbot` command
+2. **Chat ID**: Message @userinfobot on Telegram or use getUpdates API endpoint
+
+## Usage Commands
+
+### Single Analysis
+
+```bash
+python main.py analyze ^JKSE 1d
+```
+
+Parameters:
+- `ticker`: Stock symbol (e.g., ^JKSE for IHSG, BBCA.JK for BBCA)
+- `interval`: Timeframe (1d, 1wk, 1mo)
+
+### Multi-timeframe Analysis
+
+```bash
+python main.py multi ^JKSE
+```
+
+### Quick Overview
+
+```bash
+python main.py overview
+```
+
+## Technical Details
+
+### Indicator Calculations
+
+**EMA (Exponential Moving Average)**
+- EMA 20: Short-term trend indicator
+- EMA 50: Medium-term trend indicator
+- Trend is BULLISH when EMA20 > EMA50, BEARISH otherwise
+
+**RSI (Relative Strength Index)**
+- Period: 14 days
+- Values above 70: OVERBOUGHT condition
+- Values below 30: OVERSOLD condition
+- Values between 30-70: NEUTRAL
+
+**Support/Resistance**
+- Calculated from recent 30-day low/high prices
+- Used as price floor and ceiling levels
+
+### Data Source
+
+- Yahoo Finance (yfinance library)
+- Data is delayed (typically 15-20 minutes)
+- Free to use, no API key required
+
+## Project Structure
+
+```
+ihsg-analysis/
+├── .env.example       # Template environment configuration
+├── LICENSE            # MIT License
+├── pyproject.toml     # Python package configuration
+├── README.md          # This documentation
+├── requirements.txt   # Python dependencies
+├── main.py            # CLI entry point
 └── src/
-    ├── __init__.py    # Package init
-    ├── ihsg_analyzer.py  # Core analyzer class
-    └── telegram_notify.py  # Telegram notifier
+    ├── __init__.py    # Package initialization
+    ├── ihsg_analyzer.py  # Core analysis engine
+    └── telegram_notify.py  # Telegram notification module
 ```
 
-### Deploy ke Vercel
+## Requirements
 
-1. **Import dari GitHub**: Buka [vercel.com](https://vercel.com) → "Add New Project" → Import GitHub → `Mauun789/ihsg-prototype`
-2. **Setting**: Framework Python, Root Directory: `.`, Build Command: `pip install -r requirements.txt`
-3. **Environment Variables**: Tambahkan di Dashboard Vercel:
-   - `TELEGRAM_BOT_TOKEN` - Token bot Telegram dari @BotFather
-   - `TELEGRAM_CHAT_ID` - Chat ID grup/channel Anda
-4. **Deploy** → Dapatkan URL live
+```
+yfinance>=1.9.0
+pandas>=2.0.0
+numpy>=1.24.0
+requests>=2.31.0
+python-dotenv>=1.0.0
+```
 
-### Lisensi
+## License
 
-Proyek ini dilisensikan under **MIT License**. Bebas digunakan untuk tujuan komersial dan non-komersial dengan mencantumkan copyright asli.
+MIT License - Open source software free for commercial and non-commercial use.
+
+## Disclaimer
+
+Data provided by Yahoo Finance is delayed and intended for informational and educational purposes only. This tool is not financial advice and should not be used for real trading execution without proper real-time data feeds and risk management.
 
 ---
 
-Dibuat dengan ❤️ untuk komunitas trading Indonesia.
+Built with Python and open-source libraries for market analysis education.

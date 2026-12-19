@@ -3,7 +3,7 @@
 IHSG Analysis MCP Entry Point
 
 Command-line interface for Hermes MCP integration.
-Menganalisis IHSG (Indonesia Composite Index) menggunakan Yahoo Finance.
+Analyzes IHSG (Indonesia Composite Index) using Yahoo Finance data.
 
 Usage:
     python main.py analyze <ticker> <interval>
@@ -37,7 +37,7 @@ def setup_project():
 
 def cmd_analyze(args, analyzer, notifier):
     """Handle the 'analyze' command.
-    
+
     Args:
         args: List of command arguments [ticker, interval]
         analyzer: IHSGAnalyzer instance
@@ -89,7 +89,7 @@ def cmd_analyze(args, analyzer, notifier):
             "command": "analyze",
             "ticker": ticker,
             "interval": interval,
-            "traceback": traceback.format_exc() if len(args) > 3 else None,
+            "traceback": traceback.format_exc(),
         }
         print(json.dumps(error_result, indent=2))
 

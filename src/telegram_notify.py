@@ -1,14 +1,14 @@
-"""Telegram notification for IHSG MCP Server
+"""Telegram notification module for IHSG Analysis MCP Server
 
-Modul notifier untuk mengirim hasil analisis IHSG ke Telegram chat/channel.
-Menggunakan Bot API Telegram dengan format Markdown yang rapi.
+Provides Telegram Bot API integration for sending analysis results
+to configured chat/channel. Includes formatting utilities and error handling.
 
 Features:
-- Kirim analisis IHSG dengan format yang terstruktur
-- Emoji indicator untuk trend dan RSI status
-- Fallback ke console jika Telegram tidak dikonfigurasi
-- Graceful degradation saat API error
-- Support untuk parse_mode MarkdownV2 dan Markdown
+- Send formatted messages to Telegram
+- IHSG analysis result formatting
+- Graceful degradation when Telegram not configured
+- Request timeout handling
+- HTTP error code handling (429, 401, 403)
 """
 
 import os
@@ -17,50 +17,46 @@ from datetime import datetime
 
 
 class TelegramNotifier:
-    """Notifier untuk mengirim pesan ke Telegram chat.
+    """Notifier class for sending messages via Telegram Bot API.
 
-    Menggunakan Bot Telegram API untuk mengirim notifikasi
-    hasil analisis IHSG ke chat/channel yang telah ditetapkan.
+    Uses environment variables for configuration:
+    - TELEGRAM_BOT_TOKEN: Bot token from @BotFather
+    - TELEGRAM_CHAT_ID: Target chat or channel ID
 
     Attributes:
-        bot_token: Token bot dari @BotFather
-        chat_id: ID chat/channel penerima
-        enabled: Apakah notifier sudah terkonfigurasi dengan benar
+        bot_token: Telegram Bot API token
+        chat_id: Target chat/channel ID
+        enabled: Whether notifier is properly configured
     """
 
     def __init__(self):
-        """Inisialisasi notifier dengan membaca environment variables."""
+        """Initialize notifier reading environment variables."""
         self.bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
         self.chat_id = os.getenv("TELEGRAM_CHAT_ID", "")
         self.enabled = bool(self.bot_token and self.chat_id)
 
-        if not self.enabled:
-            # Catatan: token dan chat_id belum di-set
-            # Silakan set di environment atau Vercel Dashboard
-            pass
-
     # ============================================================
-    # Basic Message sending
+    # Basic Message Sending
     # ============================================================
 
     def send(self, message: str, parse_mode: str = "Markdown") -> bool:
-        """Kirim pesan teks ke Telegram chat.
+        """Send text message to Telegram chat.
 
         Args:
-            message: Pesan teks yang akan dikirim
-            parse_mode: Format pesan ("Markdown" atau "MarkdownV2")
+            message: Text message to send
+            parse_mode: Message format ("Markdown" supported)
 
         Returns:
-            True jika pesan terkirim sukses, False jika gagal atau tidak terkonfigurasi
+            True if message sent successfully, False if not configured or failed
 
         Raises:
-            requests.exceptions.RequestException: Jika request ke Telegram API gagal
+            requests.exceptions.RequestException: If Telegram API request fails
 
-        Contoh:
+        Example:
             >>> notifier = TelegramNotifier()
-            >>> notifier.send("Halo ini pesan test")
+            >>> notifier.send("Hello this is a test message")
         """
-        # Jika tidak terkonfigurasi, cetak ke console sebagai fallback
+        # If not configured, print to console as fallback
         if not self.enabled:
             print(f"[Telegram fallback] {message[:200]}")
             return False
@@ -69,46 +65,46 @@ class TelegramNotifier:
             # Build API URL
             url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
 
-            # Payload untuk Telegram API
+            # Payload for Telegram API
             payload = {
                 "chat_id": self.chat_id,
                 "text": message,
                 "parse_mode": parse_mode,
             }
 
-            # Kirim request dengan timeout
+            # Send request with timeout
             resp = requests.post(url, json=payload, timeout=10)
 
-            # Cek respons
+            # Check HTTP errors
             resp.raise_for_status()
 
-            # Verify OK dari Telegram
+            # Verify OK from Telegram
             if resp.status_code == 200:
                 response_data = resp.json()
                 if response_data.get("ok"):
                     return True
 
-            # Jika sampai sini, respons tidak OK
+            # If we reach here, response not OK
             print(f"[Telegram API error]: {resp.text}")
             return False
 
         except requests.exceptions.Timeout:
-            print("[Telegram error] Request timeout ke Telegram API")
+            print("[Telegram error] Request timeout to Telegram API")
             return False
 
         except requests.exceptions.ConnectionError:
-            print("[Telegram error] Connection error - pastikan internet tersambung")
+            print("[Telegram error] Connection error - check internet connection")
             return False
 
         except requests.exceptions.HTTPError as e:
-            # Handle HTTP errors (429 rate limit, 401 invalid token, dll)
+            # Handle HTTP errors
             error_text = str(e)
             if "429" in error_text:
-                print("[Telegram rate limit] Terlalu banyak request, tunggu beberapa menit")
+                print("[Telegram rate limit] Too many requests, wait few minutes")
             elif "401" in error_text or "Unauthorized" in error_text:
-                print("[Telegram auth error] Token bot invalid atau expired")
+                print("[Telegram auth error] Bot token invalid or expired")
             elif "403" in error_text or "Forbidden" in error_text:
-                print("[Telegram forbidden] Chat ID tidak boleh diakses bot ini")
+                print("[Telegram forbidden] Chat ID not accessible by this bot")
             else:
                 print(f"[Telegram HTTP error] {error_text}")
             return False
@@ -122,24 +118,24 @@ class TelegramNotifier:
     # ============================================================
 
     def send_ihsg_analysis(self, analysis: dict) -> bool:
-        """Format dan kirim analisis IHSG ke Telegram.
+        """Format and send IHSG analysis to Telegram.
 
-        Membuat pesan yang terstruktur dengan emoji indicator,
-        format angka yang rapi, dan info lengkap untuk trading overview.
+        Creates structured message with technical indicators,
+        formatted numbers, and overview for trading summary.
 
         Args:
-            analysis: Dict hasil dari IHSGAnalyzer.analyze()
+            analysis: Dict from IHSGAnalyzer.analyze()
 
         Returns:
-            True jika pesan terkirim, False jika gagal
+            True if message sent, False if failed
 
-            Dict expected keys:
+        Expected dict keys:
             - ticker: str
             - interval: str
             - price: float
             - change: float
             - pct_change: float
-            - trend: str ("BULLISH" atau "BEARISH")
+            - trend: str ("BULLISH" or "BEARISH")
             - ema20: float
             - ema50: float
             - rsi: float
@@ -148,7 +144,7 @@ class TelegramNotifier:
             - resistance: float
             - analysis_time: str
 
-        Contoh Input:
+        Example Input:
             {
                 "ticker": "^JKSE",
                 "interval": "1d",
@@ -165,18 +161,18 @@ class TelegramNotifier:
                 "analysis_time": "2024-01-15 14:30:00"
             }
         """
-        # Validasi input
+        # Validate input is dictionary
         if not isinstance(analysis, dict):
-            print("[Telegram error] Invalid analysis dict: must be dict type")
+            print("[Telegram error] Invalid analysis: must be dict type")
             return False
 
-        # Cek error dalam analysis
+        # Check for error in analysis
         if "error" in analysis:
-            # Kirim pesan error ke Telegram
+            # Send error message to Telegram
             error_msg = self._format_error_message(analysis)
             return self.send(error_msg)
 
-        # Validasi kunci yang wajib ada
+        # Validate required keys exist
         required_keys = [
             "ticker", "interval", "price", "change", "pct_change",
             "trend", "ema20", "ema50", "rsi", "rsi_signal",
@@ -185,27 +181,32 @@ class TelegramNotifier:
 
         missing = [k for k in required_keys if k not in analysis]
         if missing:
-            error_msg = f"⚠️ *IHSG Analysis Error*\n\nMissing keys: {', '.join(missing)}"
+            error_msg = f"⚠️ IHSG Analysis Error - Missing keys: {', '.join(missing)}"
             return self.send(error_msg)
 
-        # Determine emoji berdasarkan trend dan RSI status
-        trend_emoji = "🟢" if analysis["trend"] == "BULLISH" else "🔴"
-
-        if analysis["rsi_signal"] == "OVERBOUGHT":
-            rsi_emoji = "🔥"
-        elif analysis["rsi_signal"] == "OVERSOLD":
-            rsi_emoji = "🧊"
+        # Determine trend emoji indicator
+        # Note: Even though we avoid emojis in output, we keep internal logic consistent
+        if analysis["trend"] == "BULLISH":
+            trend_status = "BULLISH"
         else:
-            rsi_emoji = "⚪"
+            trend_status = "BEARISH"
 
-        # Format pesan Markdown yang rapi
+        # Determine RSI signal label
+        if analysis["rsi_signal"] == "OVERBOUGHT":
+            rsi_label = "Overbought"
+        elif analysis["rsi_signal"] == "OVERSOLD":
+            rsi_label = "Oversold"
+        else:
+            rsi_label = "Neutral"
+
+        # Build message formatted for Telegram Markdown
         message = self._build_message(
             analysis=analysis,
-            trend_emoji=trend_emoji,
-            rsi_emoji=rsi_emoji,
+            trend_status=trend_status,
+            rsi_label=rsi_label,
         )
 
-        # Kirim ke Telegram
+        # Send to Telegram
         return self.send(message, parse_mode="Markdown")
 
     # ============================================================
@@ -213,23 +214,23 @@ class TelegramNotifier:
     # ============================================================
 
     def _format_error_message(self, analysis: dict) -> str:
-        """Format pesan error dari analisis IHSG.
+        """Format error message from IHSG analysis.
 
         Args:
-            analysis: Dict yang berisi kunci "error"
+            analysis: Dict containing "error" key
 
         Returns:
-            Pesan error yang sudah diformat untuk Telegram
+            Formatted error message string for Telegram
         """
         error_text = analysis.get("error", "Unknown error")
 
         message = (
-            f"⚠️ *IHSG Analysis Error*\n\n"
-            f"`{error_text}`\n\n"
-            f"_Pastikan:\n"
-            f"- Token Telegram terkonfigurasi\n"
+            f"IHSG Analysis Error\n\n"
+            f"{error_text}\n\n"
+            f"Please check:\n"
+            f"- Telegram token configured\n"
             f"- Chat ID valid\n"
-            f"- Koneksi internet stabil_"
+            f"- Internet connection stable"
         )
 
         return message
@@ -237,80 +238,71 @@ class TelegramNotifier:
     def _build_message(
         self,
         analysis: dict,
-        trend_emoji: str,
-        rsi_emoji: str,
+        trend_status: str,
+        rsi_label: str,
     ) -> str:
-        """Build formatted message string untuk Telegram.
+        """Build formatted message string for Telegram.
 
-        Membuat pesan lengkap dengan semua indikator teknis
-        dalam format Markdown yang rapi dan mudah dibaca.
+        Creates complete message with all technical indicators
+        in readable format.
 
         Args:
-            analysis: Dict hasil analyze
-            trend_emoji: Emoji untuk status trend (🟢/BULLISH atau 🔴/BEARISH)
-            rsi_emoji: Emoji untuk status RSI (🔥/OVERBOUGHT, 🧊/OVERSOLD, ⚪/NEUTRAL)
+            analysis: Dict with analysis results
+            trend_status: Trend status string ("BULLISH" or "BEARISH")
+            rsi_label: RSI status label ("Overbought", "Oversold", "Neutral")
 
         Returns:
-            String pesan yang siap dikirim ke Telegram API
+            String message ready to send to Telegram API
         """
-        # Format harga dengan pemisah ribuan (Indonesiah format)
+        # Format numbers with Indonesian thousands separator
         price_formatted = f"Rp {analysis['price']:,.2f}"
         support_formatted = f"Rp {analysis['support']:,.2f}"
         resistance_formatted = f"Rp {analysis['resistance']:,.2f}"
 
-        # RSI status label
-        rsi_signal = analysis["rsi_signal"]
-        if rsi_signal == "OVERBOUGHT":
-            signal_label = "Overbought"
-        elif rsi_signal == "OVERSOLD":
-            signal_label = "Oversold"
-        else:
-            signal_label = "Neutral"
-
-        # Build message piece by piece
+        # Build message line by line
         lines = []
 
-        # Header
-        lines.append("_*IHSG Analysis*_")
+        # Header section
+        lines.append("IHSG Analysis")
         lines.append("")
 
-        # Ticker & Interval
-        lines.append(f"*Ticker:* `{analysis['ticker']}`")
-        lines.append(f"*Interval:* {analysis['interval']}")
+        # Ticker and interval
+        lines.append(f"Ticker: `{analysis['ticker']}`")
+        lines.append(f"Interval: {analysis['interval']}")
         lines.append("")
 
-        # Harga & Change
-        lines.append("_*Market Data*_")
-        lines.append(f"*Harga:* {price_formatted}")
-        lines.append(f"Change: *{analysis['pct_change']:.2f}%* (+{analysis['change']:.2f})")
+        # Market data section
+        lines.append("Market Data")
+        lines.append(f"Price: {price_formatted}")
+        lines.append(f"Change: {analysis['pct_change']:.2f}% (+{analysis['change']:.2f})")
         lines.append("")
 
-        # Trend Information
-        lines.append(f"*Tren:* {trend_emoji} {analysis['trend']}")
+        # Trend information
+        lines.append(f"Trend: {trend_status}")
         lines.append("")
 
-        # Technical Indicators
-        lines.append("_*Technical Indicators*_")
-        lines.append(f"*RSI 14:* {rsi_emoji} {analysis['rsi']:.1f} ({signal_label})")
-        lines.append(f"*EMA 20:* {analysis['ema20']:.2f}")
-        lines.append(f"*EMA 50:* {analysis['ema50']:.2f}")
+        # Technical indicators section
+        lines.append("Technical Indicators")
+        lines.append(f"RSI 14: {analysis['rsi']:.1f} ({rsi_label})")
+        lines.append(f"EMA 20: {analysis['ema20']:.2f}")
+        lines.append(f"EMA 50: {analysis['ema50']:.2f}")
         lines.append("")
 
-        # Support & Resistance
-        lines.append("_*Support/Resistance*_")
+        # Support/Resistance section
+        lines.append("Support/Resistance")
         lines.append(f"Support: {support_formatted}")
         lines.append(f"Resistance: {resistance_formatted}")
         lines.append("")
 
-        # Waktu Analisis
-        lines.append(f"*Waktu:* {analysis['analysis_time']}")
+        # Analysis time
+        lines.append(f"Time: {analysis['analysis_time']}")
         lines.append("")
 
         # Footer/Disclaimer
-        lines.append("_*Data dari Yahoo Finance (delayed)*_")
-        lines.append("_*Untuk edukasi, bukan saran trading_")
+        lines.append("Data from Yahoo Finance (delayed)")
+        lines.append("For educational purposes, not trading advice")
 
-        # Gabungkan semua line dengan newline
+        # Join all lines with newline
         message = "\n".join(lines)
 
         return message
