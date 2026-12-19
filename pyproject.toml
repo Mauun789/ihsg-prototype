@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+requires-python = ">=3.10"
+name = "ihsg-analysis"
+version = "2.0.0"
+description = "IHSG Analysis MCP Server with Yahoo Finance + Telegram"
+
+[project.scripts]
+ihsg-analyst = "src.ihsg_analyzer:main"
+
+[project.urls]
+Documentation = "https://github.com/Mauun789/ihsg-prototype"
+Source = "https://github.com/Mauun789/ihsg-prototype"
+Tracker = "https://github.com/Mauun789/ihsg-prototype/issues"
+
+[tool.setuptools.packages.find]
+include = ["src", "src.*"]

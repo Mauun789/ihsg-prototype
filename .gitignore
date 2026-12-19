@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[c]
+*$py.class
+*.egg
+/.eggs/
+dist/
+build/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.virtualenv/
+conda.env/
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Data & Cache
+.yarn/cache/
+.yarn/build-state/
+.yarn/install-state/yarn-error.log*
+node_modules/
+/.next/
+/out-*
+
+# Project specific
+.huggingface/
