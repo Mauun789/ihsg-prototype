@@ -1,3 +1,7 @@
+###############################################################################
+#                        IHSG ANALYSIS MCP SERVER                        #
+###############################################################################
+
 # IHSG Analysis MCP
 
 A technical analysis server for Indonesian Stock Index (IHSG) using Yahoo Finance data, with technical indicators and Telegram notification output.
